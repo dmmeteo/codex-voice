@@ -60,6 +60,15 @@ pub(super) struct LiveCall {
     pub(crate) headers: header::HeaderMap,
 }
 
+fn live_session(offer: &LiveOffer) -> serde_json::Value {
+    json!({
+        "model": "gpt-live-1-codex",
+        "audio": {"output": {"voice": offer.voice}},
+        "instructions": INSTRUCTIONS,
+        "delegation": {"type": "client"}
+    })
+}
+
 impl RealtimeClient {
     pub(crate) fn live_sideband_url(&self, id: &str) -> Result<String, RealtimeError> {
         let mut url = if self.upstream.as_str().trim_end_matches('/') == super::DEFAULT_UPSTREAM {
@@ -104,12 +113,7 @@ impl RealtimeClient {
             .headers(headers.clone())
             .json(&json!({
                 "sdp": offer.sdp,
-                "session": {
-                    "model": "gpt-live-1-codex",
-                    "instructions": INSTRUCTIONS,
-                    "audio": {"output": {"voice": offer.voice}},
-                    "delegation": {"type": "client"}
-                }
+                "session": live_session(offer)
             }))
             .send()
             .await

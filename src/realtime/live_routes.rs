@@ -73,6 +73,8 @@ async fn run(state: &AppState, socket: &mut WebSocket) -> Result<(), String> {
     if !crate::auth::is_authorized(Some(&bearer), state.config.api_key.as_deref()) {
         return Err("Authentication failed (401). Enter this server's API key.".into());
     }
+
+    // Validate the offer before occupying a negotiation slot.
     start.offer.validate().map_err(|e| e.to_string())?;
     let permit = state
         .limiter
