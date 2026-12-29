@@ -6,7 +6,23 @@ use wreq::header;
 use super::client::{read_response, transport_error};
 use super::{RealtimeClient, RealtimeError, RealtimeOffer};
 
-const INSTRUCTIONS: &str = "You are a voice conversation test assistant. Converse naturally. No backend agent or tools are attached. Never claim to execute tasks, look things up, or return verified tool results. Explain that limitation when asked.";
+const DEFAULT_STYLE: &str = "You are a voice conversation test assistant. Converse naturally.";
+const CAPABILITIES: &str = "No backend agent or tools are attached. Never claim to execute tasks, look things up, or return verified tool results. Explain that limitation when asked.";
+
+pub(super) const VOICES: &[&str] = &[
+    "cove", "arbor", "aube", "breeze", "bubbie", "ember", "haetsal", "hanul", "himari", "juniper",
+    "leher", "maple", "marin", "miko", "neer", "porto", "rindo", "rio", "rivage", "selva", "sol",
+    "sonna", "spruce", "tinta", "vale", "viola",
+];
+
+fn live_instructions(style: Option<&str>) -> String {
+    let style = style
+        .filter(|s| s.len() <= 8192)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(DEFAULT_STYLE);
+    format!("{style} {CAPABILITIES}")
+}
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -40,11 +56,7 @@ impl LiveOffer {
         if !self.acknowledge_upstream_privacy {
             return Err(RealtimeError::InvalidOffer("GPT-Live requires acknowledgement of upstream privacy semantics; Save off is not supported"));
         }
-        if ![
-            "arbor", "breeze", "cove", "ember", "juniper", "maple", "sol", "spruce", "vale",
-        ]
-        .contains(&self.voice.as_str())
-        {
+        if !VOICES.contains(&self.voice.as_str()) {
             return Err(RealtimeError::InvalidOffer(
                 "unsupported GPT-Live subscription voice",
             ));
@@ -64,7 +76,7 @@ fn live_session(offer: &LiveOffer) -> serde_json::Value {
     json!({
         "model": "gpt-live-1-codex",
         "audio": {"output": {"voice": offer.voice}},
-        "instructions": INSTRUCTIONS,
+        "instructions": live_instructions(std::env::var("CODEX_VOICE_LIVE_INSTRUCTIONS").ok().as_deref()),
         "delegation": {"type": "client"}
     })
 }
@@ -200,6 +212,19 @@ fn call_id(headers: &header::HeaderMap) -> Result<String, RealtimeError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn live_style_is_bounded_and_keeps_the_capability_notice() {
+        let default = live_instructions(None);
+        assert_eq!(default, format!("{DEFAULT_STYLE} {CAPABILITIES}"));
+        assert_eq!(live_instructions(Some("  ")), default);
+        assert_eq!(live_instructions(Some(&"x".repeat(8193))), default);
+        assert_eq!(
+            live_instructions(Some(" Be concise. ")),
+            format!("Be concise. {CAPABILITIES}")
+        );
+    }
+
     #[tokio::test]
     async fn account_identity_is_required_without_fallback() {
         let client = RealtimeClient::new(

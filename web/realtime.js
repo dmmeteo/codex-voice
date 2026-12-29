@@ -448,6 +448,9 @@ export function mountRealtime(document, {apiKey, Session = RealtimeSession, now 
 
   function renderStart() {
     const live = $('mode').value === 'gpt_live';
+    $('legacy-voice-label').hidden = live;
+    $('live-voice-label').hidden = !live;
+    $('live-voice').disabled = !live || session.phase !== 'idle';
     $('live-privacy-label').hidden = !live;
     $('live-privacy').disabled = session.phase !== 'idle';
     $('save-conversation').disabled = live || session.phase !== 'idle';
@@ -502,7 +505,7 @@ export function mountRealtime(document, {apiKey, Session = RealtimeSession, now 
     const live = $('mode').value === 'gpt_live';
     session.start({
       mode: $('mode').value,
-      voice: live ? ({glimmer: 'sol', orbit: 'spruce', fathom: 'arbor'}[$('voice').value] || $('voice').value) : $('voice').value,
+      voice: live ? $('live-voice').value : $('voice').value,
       enable_message_streaming: $('transcripts-enabled').checked,
       ...(live ? {acknowledge_upstream_privacy: $('live-privacy').checked} : {history_and_training_disabled: !$('save-conversation').checked}),
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',

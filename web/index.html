@@ -49,7 +49,37 @@
   <section id="realtime" role="tabpanel" aria-labelledby="tab-realtime" class="split" hidden>
     <div class="options">
       <label>Mode<select id="mode"><option value="standard">Standard</option><option value="advanced">Advanced</option><option value="wingman" selected>Wingman</option><option value="gpt_live">GPT-Live (subscription)</option></select></label>
-      <label>Voice<select id="voice"><option value="cove" selected>Cove</option><option value="juniper">Juniper</option><option value="ember">Ember</option><option value="glimmer">Sol</option><option value="orbit">Spruce</option><option value="maple">Maple</option><option value="breeze">Breeze</option><option value="fathom">Arbor</option><option value="vale">Vale</option></select></label>
+      <label id="legacy-voice-label">Voice<select id="voice"><option value="cove" selected>Cove</option><option value="juniper">Juniper</option><option value="ember">Ember</option><option value="glimmer">Sol</option><option value="orbit">Spruce</option><option value="maple">Maple</option><option value="breeze">Breeze</option><option value="fathom">Arbor</option><option value="vale">Vale</option></select></label>
+      <label id="live-voice-label" hidden>Live voice
+        <select id="live-voice">
+          <option value="cove" selected>Cove</option>
+          <option value="arbor">Arbor</option>
+          <option value="aube">Aube</option>
+          <option value="breeze">Breeze</option>
+          <option value="bubbie">Bubbie</option>
+          <option value="ember">Ember</option>
+          <option value="haetsal">Haetsal</option>
+          <option value="hanul">Hanul</option>
+          <option value="himari">Himari</option>
+          <option value="juniper">Juniper</option>
+          <option value="leher">Leher</option>
+          <option value="maple">Maple</option>
+          <option value="marin">Marin</option>
+          <option value="miko">Miko</option>
+          <option value="neer">Neer</option>
+          <option value="porto">Porto</option>
+          <option value="rindo">Rindo</option>
+          <option value="rio">Rio</option>
+          <option value="rivage">Rivage</option>
+          <option value="selva">Selva</option>
+          <option value="sol">Sol</option>
+          <option value="sonna">Sonna</option>
+          <option value="spruce">Spruce</option>
+          <option value="tinta">Tinta</option>
+          <option value="vale">Vale</option>
+          <option value="viola">Viola</option>
+        </select>
+      </label>
       <label class="check"><input id="transcripts-enabled" type="checkbox" role="switch" aria-label="Transcripts" checked> Transcripts</label>
       <label class="check"><input id="save-conversation" type="checkbox" role="switch" aria-label="Save conversation" aria-describedby="save-help"> Save conversation</label>
       <label id="live-privacy-label" class="check" hidden><input id="live-privacy" type="checkbox"> I understand that GPT-Live has no verified setting to keep this conversation out of history.</label>

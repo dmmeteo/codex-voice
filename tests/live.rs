@@ -256,6 +256,54 @@ async fn subscription_request_projection_delegation_and_stop_are_real_boundaries
 }
 
 #[tokio::test]
+async fn voice_catalog_is_authenticated_exclusive_and_local() {
+    for (frame, allowed) in [
+        (json!({"api_key":"wrong","action":"list_voices"}), false),
+        (json!({"api_key":"local-key","action":"other"}), false),
+        (
+            json!({"api_key":"local-key","action":"list_voices","offer":{"sdp":SDP,"voice":"cove","acknowledge_upstream_privacy":true}}),
+            false,
+        ),
+        (json!({"api_key":"local-key","action":"list_voices"}), true),
+    ] {
+        let (url, _, mock, upstream, server) = fixture(false, false).await;
+        let (mut socket, _) = connect_async(&url).await.unwrap();
+        socket
+            .send(ClientMessage::Text(frame.to_string().into()))
+            .await
+            .unwrap();
+        let reply = tokio::time::timeout(Duration::from_secs(3), socket.next())
+            .await
+            .unwrap()
+            .unwrap()
+            .unwrap();
+        let reply: Value = serde_json::from_str(reply.to_text().unwrap()).unwrap();
+        if allowed {
+            assert_eq!(reply["type"], "voices");
+            let names = reply["voices"].as_array().unwrap();
+            let html = include_str!("../web/index.html")
+                .split_once("id=\"live-voice\"")
+                .unwrap()
+                .1
+                .split_once("</select>")
+                .unwrap()
+                .0;
+            assert_eq!(names.len(), 26);
+            assert_eq!(html.matches("<option ").count(), names.len());
+            for name in names {
+                assert!(html.contains(&format!("value={name}")));
+            }
+        } else {
+            assert_eq!(reply["type"], "error");
+            assert!(reply.get("voices").is_none());
+        }
+        assert!(mock.requests.lock().unwrap().is_empty());
+        upstream.abort();
+        server.abort();
+    }
+}
+
+#[tokio::test]
 async fn origin_key_and_privacy_rejections_never_negotiate() {
     let (url, _, mock, upstream, server) = fixture(false, false).await;
     let mut request = url.clone().into_client_request().unwrap();

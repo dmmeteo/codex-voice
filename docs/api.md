@@ -123,8 +123,19 @@ Never put the key in the URL or a WebSocket subprotocol.
 ```
 
 Unknown fields are rejected. `sdp` has the existing 128 KiB validation and the
-start frame has a 266,240-byte limit. `voice` is required and must be `arbor`,
-`breeze`, `cove`, `ember`, `juniper`, `maple`, `sol`, `spruce`, or `vale`.
+start frame has a 266,240-byte limit. `voice` is required. The demo defaults to
+`cove` and keeps the subscription voice selection separate from legacy modes.
+
+To discover allowed voice IDs, send the following **instead** of a call:
+
+```json
+{"api_key":"<local server key>","action":"list_voices"}
+```
+
+After the same local authentication the server sends a single `voices` event
+with a `voices` array of strings, then closes the socket. This local list is
+not a check of upstream availability or account access. Reconnect to call.
+
 `enable_message_streaming` defaults to true. Privacy acknowledgement must be true.
 There is no verified no-history option. Existing modes retain their history
 controls; acknowledging this notice does not toggle or promise ChatGPT saving.

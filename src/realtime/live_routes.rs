@@ -61,6 +61,22 @@ async fn send(socket: &mut WebSocket, value: Value) -> Result<(), String> {
     .map_err(|_| "GPT-Live client disconnected".to_owned())
 }
 
+#[derive(Deserialize)]
+#[serde(untagged, deny_unknown_fields)]
+enum FirstFrame {
+    Call(Start),
+    Catalog {
+        api_key: String,
+        action: CatalogAction,
+    },
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum CatalogAction {
+    ListVoices,
+}
+
 async fn run(state: &AppState, socket: &mut WebSocket) -> Result<(), String> {
     let start = tokio::time::timeout(Duration::from_secs(10), socket.recv())
         .await
@@ -68,11 +84,29 @@ async fn run(state: &AppState, socket: &mut WebSocket) -> Result<(), String> {
     let Some(Ok(Message::Text(text))) = start else {
         return Err("GPT-Live requires a JSON start frame".into());
     };
-    let start: Start = serde_json::from_str(&text).map_err(|_| "invalid GPT-Live start frame")?;
-    let bearer = format!("Bearer {}", start.api_key);
+    let frame: FirstFrame =
+        serde_json::from_str(&text).map_err(|_| "invalid GPT-Live start frame")?;
+    let key = match &frame {
+        FirstFrame::Call(start) => &start.api_key,
+        FirstFrame::Catalog { api_key, .. } => api_key,
+    };
+    let bearer = format!("Bearer {key}");
     if !crate::auth::is_authorized(Some(&bearer), state.config.api_key.as_deref()) {
         return Err("Authentication failed (401). Enter this server's API key.".into());
     }
+    let start = match frame {
+        FirstFrame::Call(start) => start,
+        FirstFrame::Catalog {
+            action: CatalogAction::ListVoices,
+            ..
+        } => {
+            return send(
+                socket,
+                json!({"type":"voices","voices":super::live::VOICES}),
+            )
+            .await;
+        }
+    };
 
     // Validate the offer before occupying a negotiation slot.
     start.offer.validate().map_err(|e| e.to_string())?;

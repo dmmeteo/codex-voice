@@ -66,6 +66,15 @@ The `serve` subcommand has these options:
 `CODEX_VOICE_BASE_URL` configures the example clients, not the server.
 Its default is `http://127.0.0.1:2600/v1`.
 
+## Subscription voice instructions
+
+Set `CODEX_VOICE_LIVE_INSTRUCTIONS` in the server environment to customize
+GPT-Live's conversational style, for example `Use short sentences.` The server
+keeps the notice that no backend agent or tools are attached. Unset, blank,
+non-UTF-8 or oversized values (over 8192 bytes) use the original English
+instructions. The value is sent upstream on calls. Do not put secrets in it.
+Clients cannot override it in an offer. Legacy modes are unaffected.
+
 ## Browser access and reverse proxies
 
 HTML, static assets, and realtime signaling check the exact Host authority.
