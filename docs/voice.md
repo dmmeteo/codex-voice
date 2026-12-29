@@ -87,7 +87,10 @@ Modes select private service behavior. Standard and Advanced send legacy
 sends it as `backend_model`. These request fields do not establish the served
 model. **Reported model** displays a bounded `resolved_model_slug` from visible
 assistant messages. A reported `gpt-6` does not distinguish Sol from Astra.
-There is no verified `gptlive-1.1` selector or established voice price here.
+In GPT-Live, **Request model** selects a subscription request ID (default:
+`gpt-live-1-codex`). **Reported model** uses only a recognized ID from
+`session.started`, even with transcripts off. The request is never used to
+fill in a missing report. Neither field establishes voice pricing or routing.
 
 ## Understand upstream usage limits
 

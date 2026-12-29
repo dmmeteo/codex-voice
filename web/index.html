@@ -52,6 +52,13 @@
       <label>Voice<select id="voice"><option value="cove" selected>Cove</option><option value="juniper">Juniper</option><option value="ember">Ember</option><option value="glimmer">Sol</option><option value="orbit">Spruce</option><option value="maple">Maple</option><option value="breeze">Breeze</option><option value="fathom">Arbor</option><option value="vale">Vale</option></select></label>
       <label class="check"><input id="transcripts-enabled" type="checkbox" role="switch" aria-label="Transcripts" checked> Transcripts</label>
       <label class="check"><input id="save-conversation" type="checkbox" role="switch" aria-label="Save conversation" aria-describedby="save-help"> Save conversation</label>
+      <label id="live-model-label" hidden>Request model
+        <select id="live-model">
+          <option value="gpt-live-1-codex" selected>GPT-Live 1</option>
+          <option value="gpt-live-1.1-codex">GPT-Live 1.1</option>
+          <option value="gpt-live-1.2-codex">GPT-Live 1.2</option>
+        </select>
+      </label>
       <label id="live-privacy-label" class="check" hidden><input id="live-privacy" type="checkbox"> I understand that GPT-Live has no verified setting to keep this conversation out of history.</label>
       <p id="save-help" class="hint" aria-live="polite">Off keeps this conversation out of ChatGPT history.</p>
       <div class="actions">

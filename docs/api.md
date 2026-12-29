@@ -129,16 +129,21 @@ start frame has a 266,240-byte limit. `voice` is required and must be `arbor`,
 There is no verified no-history option. Existing modes retain their history
 controls; acknowledging this notice does not toggle or promise ChatGPT saving.
 
-The server requests `gpt-live-1-codex` with client delegation using the existing
-subscription login and account identity. This is a request identifier, not proof
-of the served backend. It does not use project API keys or mode fallback.
+Optional `offer.model` selects `gpt-live-1-codex` (the unchanged default),
+`gpt-live-1.1-codex`, or `gpt-live-1.2-codex`. Other IDs are rejected locally.
+The server requests that ID with client delegation using the existing
+subscription login and account identity. A rejection is not retried with
+another model, mode, or project API key. Neither a request ID nor a reported
+ID establishes the served backend or guarantees account access.
 The upstream call ID, sideband authorization, raw upstream events, and session
 capabilities stay on the server. The client receives only:
 
 - `answer` with `sdp` and a fresh local correlation `session_id`.
 - `live_ready` after the trusted sideband connects. The client must also wait for
   WebRTC connection before presenting Active. This does not prove audio playback.
-- `session.started` and `session.closed` without upstream session metadata.
+- `session.started` optionally includes `reported_model` when the upstream
+  session reports a recognized model ID. No other upstream session metadata
+  is forwarded. `session.closed` contains only its type.
 - `live_transcript` with `role`, `text`, `append`, and `final`. Fragments append;
   a final turn replaces the accumulated text and completes it.
 - `delegation_unavailable` when a client delegation receives an honest response

@@ -148,6 +148,45 @@ fn start(key: &str, privacy: bool) -> ClientMessage {
 }
 
 #[tokio::test]
+async fn model_selection_is_explicit_and_rejection_never_retries() {
+    for (model, reject, expected) in [
+        ("gpt-live-1-codex", false, "answer"),
+        ("gpt-live-1.1-codex", false, "answer"),
+        ("gpt-live-1.2-codex", false, "answer"),
+        ("gpt-live-1.2-codex", true, "error"),
+        ("unknown", false, "error"),
+    ] {
+        let (url, _, mock, upstream, server) = fixture(false, reject).await;
+        let (mut socket, _) = connect_async(&url).await.unwrap();
+        let frame = json!({"api_key":"local-key","offer":{
+            "model":model,"sdp":SDP,"voice":"cove","acknowledge_upstream_privacy":true
+        }});
+        socket
+            .send(ClientMessage::Text(frame.to_string().into()))
+            .await
+            .unwrap();
+        let reply = tokio::time::timeout(Duration::from_secs(5), socket.next())
+            .await
+            .unwrap()
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            serde_json::from_str::<Value>(reply.to_text().unwrap()).unwrap()["type"],
+            expected
+        );
+        let requests = mock.requests.lock().unwrap();
+        if model == "unknown" {
+            assert!(requests.is_empty());
+        } else {
+            assert_eq!(requests.len(), 1);
+            assert_eq!(requests[0]["session"]["model"], model);
+        }
+        upstream.abort();
+        server.abort();
+    }
+}
+
+#[tokio::test]
 async fn subscription_request_projection_delegation_and_stop_are_real_boundaries() {
     let (url, _, mock, upstream, server) = fixture(false, false).await;
     let (mut socket, _) = connect_async(&url).await.unwrap();

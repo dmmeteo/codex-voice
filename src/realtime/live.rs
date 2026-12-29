@@ -8,6 +8,18 @@ use super::{RealtimeClient, RealtimeError, RealtimeOffer};
 
 const INSTRUCTIONS: &str = "You are a voice conversation test assistant. Converse naturally. No backend agent or tools are attached. Never claim to execute tasks, look things up, or return verified tool results. Explain that limitation when asked.";
 
+/// Subscription request IDs, not guarantees about the serving backend.
+#[derive(Clone, Copy, Default, Deserialize, Serialize)]
+pub(super) enum LiveModel {
+    #[default]
+    #[serde(rename = "gpt-live-1-codex")]
+    Live1,
+    #[serde(rename = "gpt-live-1.1-codex")]
+    Live11,
+    #[serde(rename = "gpt-live-1.2-codex")]
+    Live12,
+}
+
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct LiveOffer {
@@ -19,7 +31,7 @@ pub struct LiveOffer {
     pub enable_message_streaming: bool,
 }
 
-fn streaming() -> bool {
+pub(super) fn streaming() -> bool {
     true
 }
 
@@ -60,9 +72,9 @@ pub(super) struct LiveCall {
     pub(crate) headers: header::HeaderMap,
 }
 
-fn live_session(offer: &LiveOffer) -> serde_json::Value {
+fn live_session(offer: &LiveOffer, model: LiveModel) -> serde_json::Value {
     json!({
-        "model": "gpt-live-1-codex",
+        "model": model,
         "audio": {"output": {"voice": offer.voice}},
         "instructions": INSTRUCTIONS,
         "delegation": {"type": "client"}
@@ -87,6 +99,7 @@ impl RealtimeClient {
     pub(super) async fn create_live_call(
         &self,
         offer: &LiveOffer,
+        model: LiveModel,
     ) -> Result<LiveCall, RealtimeError> {
         offer.validate()?;
         if self.auth.account_id.as_ref().is_none_or(|v| v.is_empty()) {
@@ -113,7 +126,7 @@ impl RealtimeClient {
             .headers(headers.clone())
             .json(&json!({
                 "sdp": offer.sdp,
-                "session": live_session(offer)
+                "session": live_session(offer, model)
             }))
             .send()
             .await
@@ -212,12 +225,15 @@ mod tests {
         .unwrap();
         assert!(matches!(
             client
-                .create_live_call(&LiveOffer {
-                    sdp: "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n".into(),
-                    voice: "cove".into(),
-                    acknowledge_upstream_privacy: true,
-                    enable_message_streaming: true
-                })
+                .create_live_call(
+                    &LiveOffer {
+                        sdp: "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n".into(),
+                        voice: "cove".into(),
+                        acknowledge_upstream_privacy: true,
+                        enable_message_streaming: true
+                    },
+                    LiveModel::default()
+                )
                 .await,
             Err(RealtimeError::Authentication)
         ));

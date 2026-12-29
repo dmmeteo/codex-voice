@@ -9,6 +9,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use tokio_tungstenite::tungstenite::{client::IntoClientRequest, Message as UpstreamMessage};
 
+use super::live::LiveModel;
 use super::{LiveOffer, RealtimeClient, RealtimeClientConfig};
 use crate::server::{ApiError, AppState};
 
@@ -16,7 +17,31 @@ use crate::server::{ApiError, AppState};
 #[serde(deny_unknown_fields)]
 struct Start {
     api_key: String,
-    offer: LiveOffer,
+    offer: RequestedOffer,
+}
+
+// Keep existing Rust LiveOffer struct literals source-compatible.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RequestedOffer {
+    #[serde(default)]
+    model: LiveModel,
+    sdp: String,
+    voice: String,
+    acknowledge_upstream_privacy: bool,
+    #[serde(default = "super::live::streaming")]
+    enable_message_streaming: bool,
+}
+
+impl From<RequestedOffer> for LiveOffer {
+    fn from(request: RequestedOffer) -> Self {
+        Self {
+            sdp: request.sdp,
+            voice: request.voice,
+            acknowledge_upstream_privacy: request.acknowledge_upstream_privacy,
+            enable_message_streaming: request.enable_message_streaming,
+        }
+    }
 }
 
 pub(crate) async fn connect(
@@ -75,7 +100,9 @@ async fn run(state: &AppState, socket: &mut WebSocket) -> Result<(), String> {
     }
 
     // Validate the offer before occupying a negotiation slot.
-    start.offer.validate().map_err(|e| e.to_string())?;
+    let model = start.offer.model;
+    let offer = LiveOffer::from(start.offer);
+    offer.validate().map_err(|e| e.to_string())?;
     let permit = state
         .limiter
         .clone()
@@ -97,7 +124,7 @@ async fn run(state: &AppState, socket: &mut WebSocket) -> Result<(), String> {
     )
     .map_err(|e| e.to_string())?;
     let call = tokio::select! {
-        result = client.create_live_call(&start.offer) => result.map_err(|e| e.to_string())?,
+        result = client.create_live_call(&offer, model) => result.map_err(|e| e.to_string())?,
         _ = socket.recv() => return Ok(()),
     };
     drop(permit);
@@ -155,7 +182,7 @@ async fn run(state: &AppState, socket: &mut WebSocket) -> Result<(), String> {
                         tokio::time::timeout(Duration::from_secs(10), upstream.send(UpstreamMessage::Text(response.to_string().into()))).await.map_err(|_| "GPT-Live delegation response timed out")?.map_err(|_| "GPT-Live delegation response failed")?;
                         send(socket, json!({"type":"delegation_unavailable"})).await?;
                     }
-                    if let Some(event) = public_event(&event, start.offer.enable_message_streaming, &[&client.auth.access_token, client.auth.account_id.as_deref().unwrap_or(""), &call.upstream_id]) {
+                    if let Some(event) = public_event(&event, offer.enable_message_streaming, &[&client.auth.access_token, client.auth.account_id.as_deref().unwrap_or(""), &call.upstream_id]) {
                         let ended = matches!(event["type"].as_str(), Some("session.closed" | "error"));
                         send(socket, event).await?;
                         if ended { return Ok(()); }
@@ -197,7 +224,17 @@ fn delegation_id(event: &Value) -> Option<&str> {
 fn public_event(event: &Value, streaming: bool, secrets: &[&str]) -> Option<Value> {
     let kind = event["type"].as_str()?;
     match kind {
-        "session.started" => return Some(json!({"type":"session.started"})),
+        "session.started" => {
+            let mut started = json!({"type":"session.started"});
+            if let Some(model) = event
+                .pointer("/session/model")
+                .filter(|v| v.as_str().is_some_and(|name| !secrets.contains(&name)))
+                .and_then(|v| LiveModel::deserialize(v).ok())
+            {
+                started["reported_model"] = json!(model);
+            }
+            return Some(started);
+        }
         "session.closed" => return Some(json!({"type":"session.closed"})),
         "error" => {
             return Some(
@@ -258,6 +295,25 @@ mod tests {
                 json!({"type":"live_transcript","role":"assistant","text":"there","append":true,"final":false})
             )
         );
+    }
+
+    #[test]
+    fn started_only_projects_recognized_non_secret_model_names() {
+        let project = |name: &str| {
+            public_event(
+                &json!({"type":"session.started","session":{"id":"private","model":name}}),
+                false,
+                &["gpt-live-1.1-codex"],
+            )
+            .unwrap()
+        };
+        assert_eq!(
+            project("gpt-live-1.2-codex"),
+            json!({"type":"session.started","reported_model":"gpt-live-1.2-codex"})
+        );
+        for name in ["unknown", "gpt-live-1.1-codex"] {
+            assert_eq!(project(name), json!({"type":"session.started"}));
+        }
     }
 
     #[test]

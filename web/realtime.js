@@ -154,6 +154,7 @@ export class RealtimeSession {
         if (generation !== this.generation) return;
         control.send(JSON.stringify({api_key: apiKey.trim(), offer: {
           sdp, voice: options.voice, enable_message_streaming: options.enable_message_streaming,
+          model: options.model,
           acknowledge_upstream_privacy: options.acknowledge_upstream_privacy === true,
         }}));
       };
@@ -309,6 +310,11 @@ export class TranscriptLog {
   constructor() { this.entries = new Map(); this.channels = new Map(); this.previous = {c: 0, p: '', o: 'add'}; this.resolvedModelSlug = null; this.liveSequence = 0; }
 
   receive(event) {
+    if (event.type === 'session.started' && typeof event.reported_model === 'string'
+        && /^gpt-live-1(?:\.[12])?-codex$/.test(event.reported_model)) {
+      this.resolvedModelSlug = event.reported_model;
+      return;
+    }
     if (event.type === 'live_transcript') {
       if (!['user', 'assistant'].includes(event.role) || typeof event.text !== 'string') return;
       this.liveTurns ??= new Map();
@@ -449,6 +455,8 @@ export function mountRealtime(document, {apiKey, Session = RealtimeSession, now 
   function renderStart() {
     const live = $('mode').value === 'gpt_live';
     $('live-privacy-label').hidden = !live;
+    $('live-model-label').hidden = !live;
+    $('live-model').disabled = !live || session.phase !== 'idle';
     $('live-privacy').disabled = session.phase !== 'idle';
     $('save-conversation').disabled = live || session.phase !== 'idle';
     $('start').disabled = !canStart();
@@ -489,7 +497,7 @@ export function mountRealtime(document, {apiKey, Session = RealtimeSession, now 
   }
 
   function renderModel() {
-    $('reported-model').textContent = $('transcripts-enabled').checked
+    $('reported-model').textContent = $('mode').value === 'gpt_live' || $('transcripts-enabled').checked
       ? transcript.resolvedModelSlug || 'not reported yet'
       : 'not reported with transcripts off';
   }
@@ -504,7 +512,7 @@ export function mountRealtime(document, {apiKey, Session = RealtimeSession, now 
       mode: $('mode').value,
       voice: live ? ({glimmer: 'sol', orbit: 'spruce', fathom: 'arbor'}[$('voice').value] || $('voice').value) : $('voice').value,
       enable_message_streaming: $('transcripts-enabled').checked,
-      ...(live ? {acknowledge_upstream_privacy: $('live-privacy').checked} : {history_and_training_disabled: !$('save-conversation').checked}),
+      ...(live ? {model: $('live-model').value, acknowledge_upstream_privacy: $('live-privacy').checked} : {history_and_training_disabled: !$('save-conversation').checked}),
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
       timezone_offset_minutes: now().getTimezoneOffset(),
     }, apiKey());

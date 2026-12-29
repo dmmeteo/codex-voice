@@ -418,6 +418,7 @@ test('GPT-Live owns a local authenticated control socket and cleans media on Sto
       const start = JSON.parse(text);
       assert.equal(start.api_key, 'local-key');
       assert.equal(start.offer.acknowledge_upstream_privacy, true);
+      assert.equal(start.offer.model, 'gpt-live-1.2-codex');
       assert.equal('history_and_training_disabled' in start.offer, false);
       queueMicrotask(() => {
         this.onmessage?.({data: JSON.stringify({type:'answer', sdp:'v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n', session_id:'local-id'})});
@@ -428,7 +429,7 @@ test('GPT-Live owns a local authenticated control socket and cleans media on Sto
   };
   const f = fixture();
   microphone(async () => f.stream);
-  await f.session.start({mode:'gpt_live', voice:'cove', acknowledge_upstream_privacy:true, enable_message_streaming:true}, 'local-key');
+  await f.session.start({mode:'gpt_live', model:'gpt-live-1.2-codex', voice:'cove', acknowledge_upstream_privacy:true, enable_message_streaming:true}, 'local-key');
   assert.equal(f.session.phase, 'active');
   assert.equal(f.session.channel, null);
   assert.equal(sockets[0].url, 'wss://voice.example/v1/realtime/live');
